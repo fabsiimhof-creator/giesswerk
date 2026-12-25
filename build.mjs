@@ -5,3 +5,5 @@ const f = w => fs.readFileSync(`node_modules/@fontsource/barlow-semi-condensed/f
 const css = [500, 600, 700].map(w => `@font-face{font-family:"Barlow Semi Condensed";font-weight:${w};src:url(data:font/woff2;base64,${f(w)}) format("woff2")}`).join('') + fs.readFileSync('src/client/style.css', 'utf8');
 const h = fs.readFileSync('src/client/index.html', 'utf8').replace('/*CSS*/', () => css).replace('/*JS*/', () => r.outputFiles[0].text.replace(/<\/script/gi, '<\\/script'));
 fs.mkdirSync('dist', { recursive: true }); fs.writeFileSync('dist/game.html', h); console.log('dist/game.html', (h.length / 1e6).toFixed(2), 'MB');
+// Dieselbe Datei für GitHub Pages (Branch main, Ordner /docs)
+fs.mkdirSync('docs', { recursive: true }); fs.writeFileSync('docs/index.html', h); fs.writeFileSync('docs/.nojekyll', '');

@@ -2,6 +2,12 @@
 
 3D-Industriespiel in der Ich-Perspektive: Kohle und Kupfererz abbauen, schmelzen, gießen, abkühlen, pressen, Bauteile fertigen und daraus den Schiefen Turm von Pisa errichten.
 
+## Im Browser spielen
+
+https://fabsiimhof-creator.github.io/giesswerk/
+
+Die Seite kommt aus `docs/`. `npm run build` erneuert sie, danach committen und pushen.
+
 ## Starten
 
 Node.js 22 oder neuer installieren, dann im Projektordner:
