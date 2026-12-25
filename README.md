@@ -2,6 +2,8 @@
 
 3D-Industriespiel in der Ich-Perspektive: Kohle und Kupfererz abbauen, schmelzen, gießen, abkühlen, pressen, Bauteile fertigen und daraus den Schiefen Turm von Pisa von Hand errichten: Mörtel auftragen, Steine setzen, Klammern einschlagen, aufs Gerüst klettern.
 
+Hinter der Halle steht ein Fitnessstudio mit Laufband und Langhantel. Das Training läuft als Reaktions-Minispiel und bringt dauerhaft mehr Traglast und Tempo.
+
 ## Im Browser spielen
 
 https://fabsiimhof-creator.github.io/giesswerk/

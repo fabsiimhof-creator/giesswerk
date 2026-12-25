@@ -13,7 +13,7 @@ export function newState() {
     v: D.VERSION, time: 0, seq: 1, seed: 20251, money: 250, level: 1, xp: 0, totalXp: 0,
     pos: { x: 0, z: 5 }, inv: {}, store: {}, cart: { x: 7, z: 10, r: 0, inv: {} }, crates: {},
     tools: {}, equip: 'pick_iron', nodes: {}, drops: [], machines: [], moulds: [], ladle: null, held: null,
-    market: {}, orders: [], orderT: 0, ledger: [], hall: 0, tower: {}, install: null, site: {}, basket: {}, winch: 0, stats: {}, goal: 0,
+    market: {}, orders: [], orderT: 0, ledger: [], hall: 0, tower: {}, install: null, site: {}, basket: {}, winch: 0, gym: { run: 0, lift: 0, best: { run: 0, lift: 0 }, on: null }, stats: {}, goal: 0,
   };
   for (const t of ['axe_stone', 'pick_iron', 'hammer_wood']) s.tools[t] = { up: 0, dur: TOOLS[t].dur };
   const M = (type, x, z, r = 0) => s.machines.push(blankMachine('m' + s.seq++, type, x, z, r));
@@ -57,7 +57,7 @@ export const GOALS = [
 export class Core {
   constructor(state) { this.s = state && state.v === D.VERSION ? state : newState();
     // Ältere Spielstände ergänzen
-    const o = this.s; o.site ||= {}; o.basket ||= {}; o.winch ||= 0; o.pos.y ||= 0; if (o.install && o.install.step === undefined) o.install = { id: o.install.id, step: 0, p: 0 }; this.events = []; this.hold = {}; this.lastHit = -9; }
+    const o = this.s; o.site ||= {}; o.gym ||= { run: 0, lift: 0, best: { run: 0, lift: 0 } }; o.gym.on = null; o.basket ||= {}; o.winch ||= 0; o.pos.y ||= 0; if (o.install && o.install.step === undefined) o.install = { id: o.install.id, step: 0, p: 0 }; this.events = []; this.hold = {}; this.lastHit = -9; }
   ev(t, o = {}) { this.events.push({ t, ...o }); }
   drain() { const e = this.events; this.events = []; return e; }
   rnd() { const s = this.s; s.seed = (s.seed * 1664525 + 1013904223) >>> 0; return s.seed / 4294967296; }
@@ -69,7 +69,8 @@ export class Core {
   weight(inv) { let w = 0; for (const k in inv) w += ITEMS[k].kg * inv[k]; return w; }
   storeCap() { const s = this.s; let c = D.BASE_STORE; for (const m of s.machines) if (m.type === 'shelf') c += MACHINES.shelf.store * (1 + 0.5 * m.up); for (let i = 0; i < s.hall; i++) c += D.HALL_UP[i].store; return c; }
   add(inv, k, n) { inv[k] = r2((inv[k] || 0) + n); if (inv[k] <= 0) delete inv[k]; }
-  fits(k, n) { return this.weight(this.s.inv) + ITEMS[k].kg * n <= D.CARRY + 1e-6; }
+  carry() { return D.CARRY + D.GYM.carry * D.gymLevel(this.s.gym.lift); }
+  fits(k, n) { return this.weight(this.s.inv) + ITEMS[k].kg * n <= this.carry() + 1e-6; }
   give(k, n) { need(this.fits(k, n), 'Zu schwer. Lege etwas ins Regal oder auf den Wagen.'); this.add(this.s.inv, k, n); this.ev('item', { k, n }); }
   // Gesamtbestand aus Inventar und Lager
   have(k) { return (this.s.inv[k] || 0) + (this.s.store[k] || 0); }
@@ -115,9 +116,19 @@ export class Core {
     for (const m of s.machines) this['tick_' + MACHINES[m.type].kind]?.(m, dt);
     this.tickLadle(dt); for (const f of s.moulds) this.tickMould(f, dt);
     for (const id in s.nodes) { const n = s.nodes[id]; if (n.hp <= 0 && s.time >= n.back) delete s.nodes[id]; }
-    this.tickBuild(dt);
+    this.tickBuild(dt); const g = s.gym.on; if (g && s.time - g.last > 6 / g.speed) this.gymMiss();
     if (GOALS[s.goal]?.[2](s)) { this.ev('goal', { i: s.goal }); s.goal++; this.xp(10, 'Etappenziel'); }
     if ((s.orderT -= dt) <= 0) { s.orderT = 45; this.fillOrders(); this.drift(); }
+  }
+  // ---------- Fitnessstudio ----------
+  // Je mehr Treffer, desto schmaler der Bereich und desto schneller der Zeiger. Wer fit ist, startet schwerer.
+  gymNext(g) {
+    const m = g.t0 === null ? 0 : D.gymMark(g, this.s.time), up = g.t0 === null || ((this.s.time - g.t0) * g.speed % 2 + 2) % 2 < 1; g.speed = Math.min(1.9, 0.55 + 0.04 * g.diff); g.t0 = this.s.time - (up ? m : 2 - m) / g.speed; g.last = this.s.time;
+    g.w = Math.max(0.07, 0.3 * Math.pow(0.95, g.diff)); let c, i = 0; do c = g.w / 2 + 0.03 + this.rnd() * (0.94 - g.w); while (Math.abs(c - m) < 0.22 && i++ < 20); g.c = c;
+  }
+  gymMiss() { const g = this.s.gym.on; g.lives--; g.streak = 0; g.last = this.s.time; this.ev('gym', { q: 'miss' }); if (g.lives <= 0) this.gymEnd(); }
+  gymEnd() {
+    const G = this.s.gym, g = G.on; if (!g) return; G.on = null; const k = g.kind, a = D.gymLevel(G[k]); G[k] += g.score; const b = D.gymLevel(G[k]), rec = g.hits > G.best[k]; if (rec) G.best[k] = g.hits; if (g.score) this.xp(Math.min(80, g.score * 2), D.GYM.name[k]); this.stat('gym'); this.ev('gymEnd', { kind: k, hits: g.hits, rec, load: D.gymLoad(g), up: b > a ? b : 0 });
   }
   drift() { for (const k in ITEMS) { const f = this.f(k); this.s.market[k] = clamp(r2(f + (1 - f) * 0.12 + (this.rnd() - 0.5) * 0.06), 0.4, 2); } }
   fillOrders() {
@@ -248,6 +259,7 @@ export class Core {
   view() { return this.s; }
 }
 
+const gymHere = c => { const s = c.s; need(s.pos.y < 1, 'Zu weit entfernt.'); };
 const num = v => { need(Number.isFinite(v), 'Ungültiger Wert.'); return v; };
 const qty = v => { need(Number.isInteger(v) && v > 0 && v <= 100000, 'Ungültige Menge.'); return v; };
 const HOLDS = { air: 'furnace', tap: 'furnace', press: 'press', work: 'bench' };
@@ -286,7 +298,7 @@ const COMMANDS = {
   },
   ignite({ id }) { const m = this.kind(id, 'furnace'); need(!m.lit, 'Der Ofen brennt schon.'); need(m.coal >= 3, 'Mindestens 3 kg Kohle einlegen.'); m.lit = true; this.ev('ignite', { id }); this.xp(3, 'Ofen angezündet'); },
   // --- Gießpfanne ---
-  takeLadle() { const s = this.s; need(!s.held, 'Du hast die Hände voll.'); const m = this.m(s.ladle.at); this.near(m.x, m.z); s.ladle.at = 'held'; s.held = 'ladle'; this.ev('clank'); },
+  takeLadle() { const s = this.s; need(!s.held && !s.gym.on, 'Du hast die Hände voll.'); const m = this.m(s.ladle.at); this.near(m.x, m.z); s.ladle.at = 'held'; s.held = 'ladle'; this.ev('clank'); },
   putLadle({ id }) { const s = this.s; need(s.held === 'ladle', 'Keine Gießpfanne in der Hand.'); this.kind(id, 'furnace'); s.ladle.at = id; s.held = null; this.ev('clank'); },
   returnMelt({ id }) { const s = this.s, l = s.ladle, m = this.kind(id, 'furnace'); need(l.at === id || s.held === 'ladle', 'Gießpfanne fehlt.'); need(l.kg > 0, 'Die Pfanne ist leer.'); m.scrap += l.kg; l.kg = 0; l.solid = 0; this.ev('clank'); },
   // --- Formen ---
@@ -312,10 +324,10 @@ const COMMANDS = {
     qty(n); need(own(RECIPES, recipe), 'Unbekanntes Rezept.'); const r = RECIPES[recipe], m = this.kind(id, r.at); this.lvl(r.level); need(!m.job, 'Hier läuft schon ein Auftrag.'); if (r.tool) need(this.bestTool(r.tool), 'Dafür fehlt: ' + D.TOOL_KINDS[r.tool] + '.');
     const mats = {}; for (const k in r.in) mats[k] = r.in[k] * n; this.needMats(mats); for (const k in mats) this.takeAll(k, mats[k]); m.job = recipe; m.left = n; m.prog = 0;
   },
-  collect({ id }) { const m = this.m(id); this.near(m.x, m.z); need(m.out && typeof m.out === 'object' && Object.keys(m.out).length, 'Nichts zum Entnehmen.'); let any = false; for (const k of Object.keys(m.out)) { const n = Math.min(m.out[k], Math.floor((D.CARRY - this.weight(this.s.inv)) / ITEMS[k].kg + 1e-6)); if (n > 0) { this.give(k, n); this.add(m.out, k, -n); any = true; } } need(any, 'Zu schwer. Lege etwas ins Regal oder auf den Wagen.'); },
+  collect({ id }) { const m = this.m(id); this.near(m.x, m.z); need(m.out && typeof m.out === 'object' && Object.keys(m.out).length, 'Nichts zum Entnehmen.'); let any = false; for (const k of Object.keys(m.out)) { const n = Math.min(m.out[k], Math.floor((this.carry() - this.weight(this.s.inv)) / ITEMS[k].kg + 1e-6)); if (n > 0) { this.give(k, n); this.add(m.out, k, -n); any = true; } } need(any, 'Zu schwer. Lege etwas ins Regal oder auf den Wagen.'); },
   // --- Lager und Wagen ---
   move({ from, to, item, n }) {
-    qty(n); need(own(ITEMS, item), 'Unbekannter Gegenstand.'); const s = this.s, C = { inv: [s.inv, D.CARRY], store: [s.store, this.storeCap()], cart: [s.cart.inv, D.CART_CAP], site: [s.site, D.SITE_CAP] };
+    qty(n); need(own(ITEMS, item), 'Unbekannter Gegenstand.'); const s = this.s, C = { inv: [s.inv, this.carry()], store: [s.store, this.storeCap()], cart: [s.cart.inv, D.CART_CAP], site: [s.site, D.SITE_CAP] };
     if (from === 'site' || to === 'site') { this.near(D.TOWER.x, D.TOWER.z, 9); need(from !== 'cart' && to !== 'cart' && from !== 'store' && to !== 'store', 'Schweres Material kommt mit der Seilwinde nach oben.'); need(Math.abs(s.pos.y - D.platY(this.stage())) < 1.5, 'Das Material liegt oben auf dem Gerüst.'); } need(own(C, from) && own(C, to) && from !== to, 'Ungültiges Ziel.');
     if (from === 'store' || to === 'store') need(s.machines.some(m => m.type === 'shelf' && Math.hypot(m.x - s.pos.x, m.z - s.pos.z) < 6), 'Geh näher an ein Lagerregal.');
     if (from === 'cart' || to === 'cart') this.near(s.cart.x, s.cart.z, from === 'store' || to === 'store' ? 14 : 6);
@@ -334,6 +346,13 @@ const COMMANDS = {
   relocate({ id, x, z, r }) { const m = this.m(id); need([0, 1, 2, 3].includes(r), 'Ungültige Drehung.'); x = Math.round(num(x) * 4) / 4; z = Math.round(num(z) * 4) / 4; this.near(x, z, 9); need(!(m.lit || m.melt > 0 || m.run || m.force > 0), 'Die Maschine läuft gerade.'); const e = this.canPlace(m.type, x, z, r, id); need(!e, e); m.x = x; m.z = z; m.r = r; this.ev('placedM', { id }); },
   buyItem({ id, n }) { qty(n); need(own(ITEMS, id) && ITEMS[id].buy, 'Führt der Baumarkt nicht.'); this.lvl(ITEMS[id].buy); const w = ITEMS[id].kg * n, inInv = this.fits(id, n); need(inInv || this.weight(this.s.store) + w <= this.storeCap(), 'Kein Platz in Inventar oder Lager.'); const q = this.quote(id, n, 1); this.pay(q.sum, `${n} × ${ITEMS[id].name}`); this.s.market[id] = q.f1; this.add(inInv ? this.s.inv : this.s.store, id, n); this.ev('bought', { name: `${n} × ${ITEMS[id].name}`, to: inInv ? 'Inventar' : 'Lager' }); },
   sell({ id, n }) { qty(n); need(own(ITEMS, id), 'Unbekannt.'); need(this.have(id) >= n, 'So viel hast du nicht.'); const q = this.quote(id, n, -1); this.takeAll(id, n); this.s.market[id] = q.f1; this.book(q.sum, `Verkauf ${n} × ${ITEMS[id].name}`); this.stat('sold', n); this.xp(Math.max(1, Math.round(q.sum * 0.08)), 'Verkauf'); },
+  gymStart({ kind }) { const s = this.s; need(own(D.GYM.x, kind), 'Unbekanntes Gerät.'); need(!s.held, 'Du hast die Hände voll.'); need(!s.gym.on, 'Du trainierst schon.'); gymHere(this); this.near(D.GYM.x[kind], D.gymZ(s.hall), 4.5); const g = s.gym.on = { kind, hits: 0, score: 0, streak: 0, lives: 3, diff: D.gymLevel(s.gym[kind]), t0: null, speed: 1, last: 0, c: 0.5, w: 0.3 }; this.gymNext(g); this.ev('gymStart', { kind }); },
+  // at: Zeitpunkt, den der Spieler gesehen hat. Mehr als 0,25 s Abweichung zählt nicht, damit niemand schummelt.
+  gymHit({ at }) {
+    const s = this.s, g = s.gym.on; need(g, 'Du trainierst gerade nicht.'); if (s.time - g.last < 0.12) return { q: 'none' }; const t = clamp(Number.isFinite(at) ? at : s.time, s.time - 0.25, s.time + 0.25), d = Math.abs(D.gymMark(g, t) - g.c) / (g.w / 2);
+    if (d > 1) { this.gymMiss(); return { q: 'miss' }; } const perfect = d < 0.35; g.hits++; g.streak = perfect ? g.streak + 1 : 0; g.score += perfect ? 2 : 1; g.diff++; if (g.streak && g.streak % 5 === 0 && g.lives < 3) g.lives++; this.gymNext(g); this.ev('gym', { q: perfect ? 'perfect' : 'hit' }); return { q: perfect ? 'perfect' : 'hit' };
+  },
+  gymStop() { this.gymEnd(); },
   hall() { const u = D.HALL_UP[this.s.hall]; need(u, 'Die Halle ist voll ausgebaut.'); this.lvl(u.level); this.needMats(u.mats); this.pay(u.price, u.name); for (const k in u.mats) this.takeAll(k, u.mats[k]); this.s.hall++; this.xp(120, u.name); this.ev('hall'); },
   // --- Aufträge ---
   accept({ id }) { const o = this.s.orders.find(o => o.id === id); need(o && !o.on, 'Auftrag nicht verfügbar.'); need(this.s.orders.filter(o => o.on).length < 3, 'Höchstens drei Aufträge gleichzeitig.'); o.on = true; },

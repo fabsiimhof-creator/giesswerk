@@ -99,6 +99,15 @@ export const RECIPES = {
 
 // Halle: jede Stufe verlängert sie um 6 m und kostet Geld und Material.
 export const HALL = { x: 10, zFront: 7, zBack: -7, step: 6 };
+// Fitnessstudio hinter der Halle. Es rückt mit, wenn die Halle wächst.
+export const DOOR = { x: 0.45, w: 1.5 };
+export const GYM = { w: 11, d: 7, x: { run: -2.6, lift: 2.2 }, max: 10, carry: 4, speed: 0.02, name: { run: 'Laufband', lift: 'Langhantel' } };
+export const gymZ = hall => HALL.zBack - HALL.step * hall - 7.5;
+export const gymLevel = pts => Math.min(GYM.max, Math.floor(Math.sqrt((pts || 0) / 12)));   // Punkte → Fitnessstufe
+export const gymPts = lvl => lvl * lvl * 12;
+// Wo steht der Zeiger? Pendelt zwischen 0 und 1.
+export const gymMark = (g, time) => { const p = ((time - g.t0) * g.speed % 2 + 2) % 2; return p < 1 ? p : 2 - p; };
+export const gymLoad = g => g.kind === 'lift' ? 20 + Math.floor(g.diff / 2) * 5 : Math.round((6 + g.diff * 0.45) * 10) / 10;   // kg oder km/h
 export const HALL_UP = [
   { name: 'Hallenanbau I', level: 4, price: 900, mats: { steel_beam: 4, screws: 40, glass: 4 }, store: 400 },
   { name: 'Hallenanbau II', level: 9, price: 2800, mats: { steel_beam: 8, screws: 80, glass: 8, concrete: 10 }, store: 800 },
