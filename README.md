@@ -1,6 +1,6 @@
 # Giesswerk
 
-3D-Industriespiel in der Ich-Perspektive: Kohle und Kupfererz abbauen, schmelzen, gießen, abkühlen, pressen, Bauteile fertigen und daraus den Schiefen Turm von Pisa errichten.
+3D-Industriespiel in der Ich-Perspektive: Kohle und Kupfererz abbauen, schmelzen, gießen, abkühlen, pressen, Bauteile fertigen und daraus den Schiefen Turm von Pisa von Hand errichten: Mörtel auftragen, Steine setzen, Klammern einschlagen, aufs Gerüst klettern.
 
 ## Im Browser spielen
 
@@ -28,8 +28,9 @@ Node.js 22 oder neuer installieren, dann im Projektordner:
 |---|---|
 | `src/shared/data.js` | Alle Inhalte: Gegenstände, Werkzeuge, Maschinen, Rezepte, Turm, Aufträge |
 | `src/shared/core.js` | Spielregeln, Wärme- und Gießsimulation, Shops, XP. Einzige Stelle, die den Spielstand ändert |
+| `src/shared/guide.js` | Handbuch und Ratgeber: Herkunft jedes Gegenstands, nächster Schritt |
 | `src/server/server.js` | Spielserver: nimmt Befehle an, prüft sie im Kern, speichert mit Sicherungskopie |
-| `src/client/` | 3D-Welt, Maschinenmodelle, Turm und Kran, Oberfläche, Ton, Steuerung |
+| `src/client/` | 3D-Welt, Maschinenmodelle, Turm, Gerüst und Seilwinde, Oberfläche, Ton, Steuerung |
 | `electron/` | Desktop-Hülle |
 
 Neue Werkzeuge, Rezepte oder Baumarktartikel werden nur in `data.js` eingetragen und erscheinen von selbst in Shop, Freischaltungen und Rezeptliste.

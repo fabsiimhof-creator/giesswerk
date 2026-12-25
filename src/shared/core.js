@@ -13,7 +13,7 @@ export function newState() {
     v: D.VERSION, time: 0, seq: 1, seed: 20251, money: 250, level: 1, xp: 0, totalXp: 0,
     pos: { x: 0, z: 5 }, inv: {}, store: {}, cart: { x: 7, z: 10, r: 0, inv: {} }, crates: {},
     tools: {}, equip: 'pick_iron', nodes: {}, drops: [], machines: [], moulds: [], ladle: null, held: null,
-    market: {}, orders: [], orderT: 0, ledger: [], hall: 0, tower: {}, install: null, stats: {}, goal: 0,
+    market: {}, orders: [], orderT: 0, ledger: [], hall: 0, tower: {}, install: null, site: {}, basket: {}, winch: 0, stats: {}, goal: 0,
   };
   for (const t of ['axe_stone', 'pick_iron', 'hammer_wood']) s.tools[t] = { up: 0, dur: TOOLS[t].dur };
   const M = (type, x, z, r = 0) => s.machines.push(blankMachine('m' + s.seq++, type, x, z, r));
@@ -37,25 +37,27 @@ function blankMachine(id, type, x, z, r) {
 const fur = s => s.machines.filter(m => MACHINES[m.type].kind === 'furnace'), sum = (s, k) => fur(s).reduce((a, m) => a + m[k], 0), st = (s, k) => s.stats[k] || 0;
 const later = s => st(s, 'tapped') > 0;
 export const GOALS = [
-  ['Baue 15 kg Kohle ab', 'Schwarzes Gestein links vor der Halle. Mit der Spitzhacke schlagen, Brocken mit E aufheben.', s => later(s) || (s.inv.coal || 0) + sum(s, 'coal') >= 15],
-  ['Baue 10 kg Kupfererz ab', 'Grünliches Gestein links neben der Halle.', s => later(s) || (s.inv.copper_ore || 0) + sum(s, 'ore') >= 10],
-  ['Lege Kohle und Erz in den Schmelzofen', 'Auf die Ofentür schauen und E drücken, je einmal für Kohle und Erz.', s => later(s) || sum(s, 'coal') >= 8 && sum(s, 'ore') >= 10],
-  ['Zünde den Ofen an', 'Auf die Ofentür schauen und E drücken.', s => later(s) || fur(s).some(m => m.lit)],
-  ['Bringe den Ofen auf 1085 °C', 'Am Blasebalg links am Ofen E gedrückt halten. Ohne Luft reicht die Hitze nicht.', s => later(s) || fur(s).some(m => m.T >= MELT)],
-  ['Schmelze alles Erz und erhitze auf 1130 °C', 'Weiter Luft geben. Zu kaltes Kupfer erstarrt beim Gießen.', s => later(s) || fur(s).some(m => m.melt >= 4.5 && !m.ore && m.T >= 1130)],
-  ['Lass Kupfer in die Gießpfanne', 'Am roten Abstichhebel rechts am Ofen E gedrückt halten.', s => st(s, 'bars') > 0 || s.ladle.kg >= 4.9 || s.moulds.some(f => f.kg > 1)],
-  ['Gieße eine Form voll', 'Pfanne mit E nehmen, auf eine Form am Gießtisch zielen, linke Maustaste halten.', s => st(s, 'bars') > 0 || s.moulds.some(f => f.kg >= 4.7)],
-  ['Bringe die erstarrte Form ins Kühlbecken', 'Warten, bis das Kupfer fest ist. Form mit E nehmen und im Becken absetzen.', s => st(s, 'bars') > 0 || s.moulds.some(f => f.kg > 1 && MACHINES[s.machines.find(m => m.id === f.at)?.type]?.kind === 'cooler')],
-  ['Entnimm den fertigen Barren', 'Sobald er unter 60 °C abgekühlt ist: E an der Form.', s => st(s, 'bars') > 0],
-  ['Presse den Barren zu Platten', 'Barren mit E einlegen, dann am Hebel der Presse E gedrückt halten.', s => st(s, 'plates') > 0],
-  ['Fertige Kupferklammern', 'An der Werkbank Rezept wählen, dann E gedrückt halten zum Hämmern.', s => (s.inv.copper_clamp || 0) + (s.store.copper_clamp || 0) > 0 || st(s, 'built') > 0],
-  ['Erfülle einen Auftrag', 'Mit Tab ins Menü, Reiter Aufträge.', s => st(s, 'orders') > 0],
-  ['Setze das erste Fundamentsegment', 'Ab Level 3. Der Bauplatz liegt vor der Halle. Material im Wagen mitbringen.', s => st(s, 'built') > 0],
-  ['Vollende den Schiefen Turm', 'Jedes Bauteil einzeln einsetzen. Der Reiter Bauprojekt zeigt, was fehlt.', s => Object.keys(s.tower).length >= D.PIECES.length],
+  ['Baue 15 kg Kohle ab', 'Schwarzes Gestein links vor der Halle. Mit der Spitzhacke schlagen, Brocken mit E aufheben.', s => later(s) || (s.inv.coal || 0) + sum(s, 'coal') >= 15, 'coal'],
+  ['Baue 10 kg Kupfererz ab', 'Grünliches Gestein links neben der Halle.', s => later(s) || (s.inv.copper_ore || 0) + sum(s, 'ore') >= 10, 'copper'],
+  ['Lege Kohle und Erz in den Schmelzofen', 'Auf die Ofentür schauen und E drücken, je einmal für Kohle und Erz.', s => later(s) || sum(s, 'coal') >= 8 && sum(s, 'ore') >= 10, 'furnace'],
+  ['Zünde den Ofen an', 'Auf die Ofentür schauen und E drücken.', s => later(s) || fur(s).some(m => m.lit), 'furnace'],
+  ['Bringe den Ofen auf 1085 °C', 'Am Blasebalg links am Ofen E gedrückt halten. Ohne Luft reicht die Hitze nicht.', s => later(s) || fur(s).some(m => m.T >= MELT), 'furnace'],
+  ['Schmelze alles Erz und erhitze auf 1130 °C', 'Weiter Luft geben. Zu kaltes Kupfer erstarrt beim Gießen.', s => later(s) || fur(s).some(m => m.melt >= 4.5 && !m.ore && m.T >= 1130), 'furnace'],
+  ['Lass Kupfer in die Gießpfanne', 'Am roten Abstichhebel rechts am Ofen E gedrückt halten.', s => st(s, 'bars') > 0 || s.ladle.kg >= 4.9 || s.moulds.some(f => f.kg > 1), 'furnace'],
+  ['Gieße eine Form voll', 'Pfanne mit E nehmen, auf eine Form am Gießtisch zielen, linke Maustaste halten.', s => st(s, 'bars') > 0 || s.moulds.some(f => f.kg >= 4.7), 'caster'],
+  ['Bringe die erstarrte Form ins Kühlbecken', 'Warten, bis das Kupfer fest ist. Form mit E nehmen und im Becken absetzen.', s => st(s, 'bars') > 0 || s.moulds.some(f => f.kg > 1 && MACHINES[s.machines.find(m => m.id === f.at)?.type]?.kind === 'cooler'), 'cooler'],
+  ['Entnimm den fertigen Barren', 'Sobald er unter 60 °C abgekühlt ist: E an der Form.', s => st(s, 'bars') > 0, 'cooler'],
+  ['Presse den Barren zu Platten', 'Barren mit E einlegen, dann am Hebel der Presse E gedrückt halten.', s => st(s, 'plates') > 0, 'press'],
+  ['Fertige Kupferklammern', 'An der Werkbank Rezept wählen, dann E gedrückt halten zum Hämmern.', s => (s.inv.copper_clamp || 0) + (s.store.copper_clamp || 0) > 0 || st(s, 'built') > 0, 'bench'],
+  ['Erfülle einen Auftrag', 'Mit Tab ins Menü, Reiter Aufträge.', s => st(s, 'orders') > 0, ''],
+  ['Setze das erste Fundamentsegment', 'Ab Level 3 auf dem Bauplatz vor der Halle.', s => st(s, 'built') > 0, 'tower'],
+  ['Vollende den Schiefen Turm', 'Jedes Bauteil einzeln einsetzen. Der Reiter Bauprojekt zeigt, was fehlt.', s => Object.keys(s.tower).length >= D.PIECES.length, 'tower'],
 ];
 
 export class Core {
-  constructor(state) { this.s = state && state.v === D.VERSION ? state : newState(); this.events = []; this.hold = {}; this.lastHit = -9; }
+  constructor(state) { this.s = state && state.v === D.VERSION ? state : newState();
+    // Ältere Spielstände ergänzen
+    const o = this.s; o.site ||= {}; o.basket ||= {}; o.winch ||= 0; o.pos.y ||= 0; if (o.install && o.install.step === undefined) o.install = { id: o.install.id, step: 0, p: 0 }; this.events = []; this.hold = {}; this.lastHit = -9; }
   ev(t, o = {}) { this.events.push({ t, ...o }); }
   drain() { const e = this.events; this.events = []; return e; }
   rnd() { const s = this.s; s.seed = (s.seed * 1664525 + 1013904223) >>> 0; return s.seed / 4294967296; }
@@ -113,7 +115,7 @@ export class Core {
     for (const m of s.machines) this['tick_' + MACHINES[m.type].kind]?.(m, dt);
     this.tickLadle(dt); for (const f of s.moulds) this.tickMould(f, dt);
     for (const id in s.nodes) { const n = s.nodes[id]; if (n.hp <= 0 && s.time >= n.back) delete s.nodes[id]; }
-    if (s.install && (s.install.p += dt * s.install.sp / D.TOWER.install) >= 1) this.finishInstall();
+    this.tickBuild(dt);
     if (GOALS[s.goal]?.[2](s)) { this.ev('goal', { i: s.goal }); s.goal++; this.xp(10, 'Etappenziel'); }
     if ((s.orderT -= dt) <= 0) { s.orderT = 45; this.fillOrders(); this.drift(); }
   }
@@ -209,6 +211,27 @@ export class Core {
   stageDone(i) { return D.PIECES.every(p => p.stage !== i || this.s.tower[p.id]); }
   stage() { let i = 0; while (i < D.STAGES.length && this.stageDone(i)) i++; return i; }
   nextKind(i = this.stage()) { const st = D.STAGES[i]; if (!st) return null; return Object.keys(st.kinds).find(k => D.PIECES.some(p => p.stage === i && p.kind === k && !this.s.tower[p.id])); }
+  // Material für den Turm: bei dir, auf der Baustelle, bis zum Erdgeschoss auch direkt vom Wagen
+  siteCart() { const c = this.s.cart; return this.stage() < 2 && Math.hypot(c.x - D.TOWER.x, c.z - D.TOWER.z) < 14; }
+  siteHave(k) { return (this.s.inv[k] || 0) + (this.s.site[k] || 0) + (this.siteCart() ? this.s.cart.inv[k] || 0 : 0); }
+  atPiece(p) {
+    const s = this.s, n = D.STAGES[p.stage].kinds[p.kind].n, a = (p.i + 0.5) / n * Math.PI * 2, r = n > 1 ? 3.4 : 0, T = D.TOWER;
+    need(Math.abs(s.pos.y - D.platY(p.stage)) < 1.5, p.stage < 2 ? 'Dafür musst du unten am Boden stehen.' : 'Klettere zuerst über die Leiter aufs Gerüst.');
+    const top = Math.sin(T.tilt * Math.PI / 180 * Object.keys(s.tower).length / D.PIECES.length) * s.pos.y;
+    need(Math.hypot(s.pos.x - T.x - top - Math.cos(a) * r, s.pos.z - T.z + Math.sin(a) * r) < (n > 1 ? 5.2 : 7.5), 'Geh näher an die Stelle heran.');
+  }
+  // Gebaut wird nur, solange der Spieler selbst arbeitet.
+  tickBuild(dt) {
+    const s = this.s, I = s.install;
+    if (I && this.held('build', I.id)) {
+      const kind = D.PIECES.find(p => p.id === I.id).kind, st = D.STEPS[kind], [, tool, sec] = st[I.step], t = this.bestTool(tool); if (t) this.wear(t, dt * 0.5);
+      I.p += dt * (t ? this.tspeed(t) : 0.6) / sec; if (I.p >= 1) { I.p = 0; I.step++; this.ev('bstep', { id: I.id }); if (I.step >= st.length) this.finishInstall(); }
+    }
+    if (this.held('winch', 'w')) {
+      if (s.winch === 0) { let room = Math.min(D.BASKET, D.SITE_CAP - this.weight(s.site)); for (const k of Object.keys(s.cart.inv)) { const n = Math.min(s.cart.inv[k], Math.floor(room / ITEMS[k].kg + 1e-6)); if (n > 0) { this.add(s.cart.inv, k, -n); this.add(s.basket, k, n); room -= n * ITEMS[k].kg; } } }
+      if (Object.keys(s.basket).length) { const t = s.tools.hoist ? 1.8 : 1; s.winch += dt * t / (2 + D.platY(this.stage()) * 0.12); if (s.winch >= 1) { for (const k in s.basket) this.add(s.site, k, s.basket[k]); s.basket = {}; s.winch = 0; this.ev('winched'); } }
+    }
+  }
   finishInstall() {
     const s = this.s, id = s.install.id, p = D.PIECES.find(p => p.id === id), before = this.stage(); s.tower[id] = 1; s.install = null;
     const k = D.STAGES[p.stage].kinds[p.kind]; this.ev('placed', { id }); this.stat('built'); this.xp(k.xp, k.name + ' eingesetzt');
@@ -230,9 +253,11 @@ const qty = v => { need(Number.isInteger(v) && v > 0 && v <= 100000, 'Ungültige
 const HOLDS = { air: 'furnace', tap: 'furnace', press: 'press', work: 'bench' };
 
 const COMMANDS = {
-  pos({ x, z }) { this.s.pos.x = clamp(num(x), -90, 90); this.s.pos.z = clamp(num(z), -90, 90); },
+  pos({ x, y = 0, z }) { this.s.pos.y = clamp(num(y), 0, 40); this.s.pos.x = clamp(num(x), -90, 90); this.s.pos.z = clamp(num(z), -90, 90); },
   hold({ what, id, v }) {
     if (what === 'pour') { need(this.s.held === 'ladle', 'Keine Gießpfanne in der Hand.'); if (id != null) { const f = this.s.moulds.find(f => f.id === id); need(f && f.at !== 'held', 'Form nicht gefunden.'); const m = this.m(f.at); this.near(m.x, m.z); } }
+    else if (what === 'build') { const p = D.PIECES.find(p => p.id === id); need(p && this.s.install?.id === id, 'Dieses Bauteil ist nicht in Arbeit.'); need(!this.s.held, 'Du hast die Hände voll.'); this.atPiece(p); }
+    else if (what === 'winch') { const s = this.s; id = 'w'; need(this.stage() >= 2, 'Die Winde brauchst du erst ab der 1. Galerie.'); need(s.pos.y < 1, 'Die Winde wird vom Boden aus bedient.'); this.near(D.TOWER.x + D.WINCH.x, D.TOWER.z + D.WINCH.z, 4); if (s.winch === 0) { need(Math.hypot(s.cart.x - s.pos.x, s.cart.z - s.pos.z) < 9, 'Schiebe den beladenen Wagen neben die Winde.'); need(Object.keys(s.cart.inv).length, 'Der Wagen ist leer.'); need(D.SITE_CAP - this.weight(s.site) >= 40, 'Oben ist kein Platz mehr.'); } }
     else { need(own(HOLDS, what), 'Unbekannte Aktion.'); this.kind(id, HOLDS[what]); if (what === 'tap') { need(this.s.ladle.at === id, 'Stelle zuerst die Gießpfanne unter den Auslauf.'); need(this.m(id).melt > 0, 'Noch kein flüssiges Kupfer im Ofen.'); }
       if (what === 'work') { const m = this.m(id); need(m.job, 'Wähle zuerst ein Rezept.'); need(this.bestTool(RECIPES[m.job].tool), 'Dafür fehlt: ' + D.TOOL_KINDS[RECIPES[m.job].tool] + '.'); } }
     this.hold[what] = { id, v: clamp(num(v ?? 1), 0, 1), at: this.s.time };
@@ -290,7 +315,8 @@ const COMMANDS = {
   collect({ id }) { const m = this.m(id); this.near(m.x, m.z); need(m.out && typeof m.out === 'object' && Object.keys(m.out).length, 'Nichts zum Entnehmen.'); let any = false; for (const k of Object.keys(m.out)) { const n = Math.min(m.out[k], Math.floor((D.CARRY - this.weight(this.s.inv)) / ITEMS[k].kg + 1e-6)); if (n > 0) { this.give(k, n); this.add(m.out, k, -n); any = true; } } need(any, 'Zu schwer. Lege etwas ins Regal oder auf den Wagen.'); },
   // --- Lager und Wagen ---
   move({ from, to, item, n }) {
-    qty(n); need(own(ITEMS, item), 'Unbekannter Gegenstand.'); const s = this.s, C = { inv: [s.inv, D.CARRY], store: [s.store, this.storeCap()], cart: [s.cart.inv, D.CART_CAP] }; need(own(C, from) && own(C, to) && from !== to, 'Ungültiges Ziel.');
+    qty(n); need(own(ITEMS, item), 'Unbekannter Gegenstand.'); const s = this.s, C = { inv: [s.inv, D.CARRY], store: [s.store, this.storeCap()], cart: [s.cart.inv, D.CART_CAP], site: [s.site, D.SITE_CAP] };
+    if (from === 'site' || to === 'site') { this.near(D.TOWER.x, D.TOWER.z, 9); need(from !== 'cart' && to !== 'cart' && from !== 'store' && to !== 'store', 'Schweres Material kommt mit der Seilwinde nach oben.'); need(Math.abs(s.pos.y - D.platY(this.stage())) < 1.5, 'Das Material liegt oben auf dem Gerüst.'); } need(own(C, from) && own(C, to) && from !== to, 'Ungültiges Ziel.');
     if (from === 'store' || to === 'store') need(s.machines.some(m => m.type === 'shelf' && Math.hypot(m.x - s.pos.x, m.z - s.pos.z) < 6), 'Geh näher an ein Lagerregal.');
     if (from === 'cart' || to === 'cart') this.near(s.cart.x, s.cart.z, from === 'store' || to === 'store' ? 14 : 6);
     n = Math.min(n, C[from][0][item] || 0); need(n > 0, 'Nicht vorhanden.'); n = Math.min(n, Math.floor((C[to][1] - this.weight(C[to][0])) / ITEMS[item].kg + 1e-6)); need(n > 0, 'Dort ist kein Platz mehr.');
@@ -315,12 +341,11 @@ const COMMANDS = {
   deliver({ id }) { const s = this.s, i = s.orders.findIndex(o => o.id === id && o.on); need(i >= 0, 'Auftrag nicht angenommen.'); const o = s.orders[i]; this.needMats({ [o.item]: o.q }); this.takeAll(o.item, o.q); s.orders.splice(i, 1); this.book(o.pay, `Auftrag ${o.who}`); this.xp(o.xp, 'Auftrag erfüllt'); this.stat('orders'); this.ev('order'); },
   // --- Turmbau ---
   build({ id }) {
-    const s = this.s, p = D.PIECES.find(p => p.id === id); need(p, 'Bauteil unbekannt.'); need(!s.tower[id], 'Schon eingesetzt.'); need(!s.install, 'Der Kran ist noch beschäftigt.'); need(!s.held, 'Du hast die Hände voll.');
-    const st = this.stage(), S = D.STAGES[p.stage]; need(p.stage === st, `Erst „${D.STAGES[st].name}“ fertigstellen.`); this.lvl(S.level); const k = this.nextKind(st); need(p.kind === k, `Zuerst: ${S.kinds[k].name}.`);
-    const T = D.TOWER; this.near(T.x, T.z, 24); const cartHere = Math.hypot(s.cart.x - T.x, s.cart.z - T.z) < 24, get = k => (s.inv[k] || 0) + (cartHere ? s.cart.inv[k] || 0 : 0), mats = S.kinds[k].need;
-    try { this.needMats(mats, get); } catch (e) { throw new Deny(e.message.replace('vorhanden', 'auf der Baustelle')); }
-    for (const i in mats) { const a = Math.min(mats[i], cartHere ? s.cart.inv[i] || 0 : 0); if (a) this.add(s.cart.inv, i, -a); if (mats[i] > a) this.add(s.inv, i, a - mats[i]); }
-    const t = this.bestTool('build'); if (t) this.wear(t); s.install = { id, p: 0, sp: t ? this.tspeed(t) : 1 }; this.ev('crane');
+    const s = this.s, p = D.PIECES.find(p => p.id === id); need(p, 'Bauteil unbekannt.'); need(!s.tower[id], 'Schon eingesetzt.'); need(!s.install, 'Stelle zuerst das angefangene Bauteil fertig.'); need(!s.held, 'Du hast die Hände voll.');
+    const st = this.stage(), S = D.STAGES[p.stage]; need(p.stage === st, `Erst „${D.STAGES[st].name}“ fertigstellen.`); this.lvl(S.level); const k = this.nextKind(st); need(p.kind === k, `Zuerst: ${S.kinds[k].name}.`); this.atPiece(p);
+    const mats = S.kinds[k].need, cart = this.siteCart(); this.needMats(mats, k => this.siteHave(k));
+    for (const i in mats) { let n = mats[i]; for (const src of [s.site, cart ? s.cart.inv : {}, s.inv]) { const a = Math.min(n, src[i] || 0); if (a > 0) { this.add(src, i, -a); n -= a; } } }
+    s.install = { id, step: 0, p: 0 }; this.ev('begin', { id });
   },
 };
 export const toolUp = (id, up) => up >= D.MAX_TOOL_UP ? null : { price: Math.round(TOOLS[id].price * 0.4 * (up + 1)), level: TOOLS[id].level + 2 * up + 1 };

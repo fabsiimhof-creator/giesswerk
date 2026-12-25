@@ -107,7 +107,7 @@ export const HALL_UP = [
 export const BASE_STORE = 500;
 
 // Schiefer Turm von Pisa im Maßstab 1:2 (Original: 55,86 m hoch, rund 15,5 m Durchmesser, 3,97° Neigung).
-export const TOWER = { x: 0, z: 42, r: 3.9, tilt: 3.97, install: 4 };
+export const TOWER = { x: 0, z: 42, r: 3.9, tilt: 3.97 };
 const F = { need: { concrete: 2, stone: 4, formwork: 1 }, xp: 35, name: 'Fundamentsegment', n: 8 };
 const storey = {
   wall:   { need: { marble_block: 2, mortar: 2, copper_clamp: 2 }, xp: 40, name: 'Mauerviertel', n: 4 },
@@ -124,6 +124,18 @@ export const STAGES = [
     bell:   { need: { bell: 1, steel_beam: 1 }, xp: 400, name: 'Glocke', n: 1 },
     roof:   { need: { roof_sheet: 2, copper_clamp: 2 }, xp: 70, name: 'Dachviertel', n: 4 } } },
 ];
+// Handgriffe je Bauteil: Text, Werkzeugart, Sekunden bei Tempo 1. Ohne passendes Werkzeug geht es langsamer.
+export const STEPS = {
+  base:   [['Schalung aufstellen', 'hammer', 2.5], ['Beton einschaufeln', 'shovel', 4], ['Bruchsteine setzen', 'build', 4]],
+  wall:   [['Mörtel auftragen', 'build', 2], ['Marmorsteine setzen', 'build', 7], ['Kupferklammern einschlagen', 'hammer', 2]],
+  column: [['Säulen aufrichten', 'build', 4], ['Kupferklammer einschlagen', 'hammer', 1.5]],
+  floor:  [['Bogensteine setzen', 'build', 4], ['Mörtel auftragen', 'build', 1.5], ['Bodenplatten einlegen', 'build', 4], ['Kupferklammern einschlagen', 'hammer', 2]],
+  pillar: [['Pfeiler aufmauern', 'build', 5], ['Kupferklammern einschlagen', 'hammer', 2]],
+  bell:   [['Stahlträger einbauen', 'hammer', 4], ['Glocke aufhängen', 'build', 6]],
+  roof:   [['Dachring mauern', 'build', 4], ['Kupferbleche auflegen', 'build', 3], ['Bleche festklopfen', 'hammer', 2.5]],
+};
+export const SITE_CAP = 1000, BASKET = 120, WINCH = { x: -3.4, z: -7.6 };   // Seilwinde, relativ zur Turmmitte
+export const platY = stage => stage < 2 ? 0 : STAGES[Math.min(stage, 8)].y - 0.3;   // Höhe der Gerüstbühne
 export const PIECES = STAGES.flatMap((s, si) => Object.entries(s.kinds).flatMap(([kind, k]) =>
   Array.from({ length: k.n }, (_, i) => ({ id: `${si}:${kind}:${i}`, stage: si, kind, i }))));
 

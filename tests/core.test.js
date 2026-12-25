@@ -1,14 +1,14 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Core } from '../src/shared/core.js'; import * as D from '../src/shared/data.js';
+import { Core } from '../src/shared/core.js'; import * as D from '../src/shared/data.js'; import { HOW, getAdvice, advice } from '../src/shared/guide.js';
 const ok = (c, cmd) => { const r = c.exec(cmd); assert.ok(r.ok, cmd.t + ': ' + r.error); return r.r; };
 const no = (c, cmd, re) => { const r = c.exec(cmd); assert.equal(r.ok, false, cmd?.t + ' hätte abgelehnt werden müssen'); if (re) assert.match(r.error, re); };
-const at = (c, id) => { const m = c.m(id); c.s.pos = { x: m.x, z: m.z + 2 }; return m; };
+const at = (c, id) => { const m = c.m(id); c.s.pos = { x: m.x, y: 0, z: m.z + 2 }; return m; };
 const byKind = (c, k) => c.s.machines.find(m => D.MACHINES[m.type].kind === k);
 const holdFor = (c, cmd, until, max = 200) => { let t = 0; while (!until() && t < max) { ok(c, cmd); c.tick(0.1); t += 0.1; } assert.ok(until(), 'Zeitüberschreitung ' + JSON.stringify(cmd)); return t; };
 const run = (c, until, max = 400) => { let t = 0; while (!until() && t < max) { c.tick(0.1); t += 0.1; } assert.ok(until(), 'Zeitüberschreitung'); return t; };
 function mineAll(c, type, amount) {
   const item = D.NODE_DROP[type][0]; let g = 0;
-  while ((c.s.inv[item] || 0) < amount && g++ < 500) { const n = D.NODES.find(n => n.type === type && (!c.s.nodes[n.id] || c.s.nodes[n.id].hp > 0)); if (!n) { c.tick(5); continue; } c.s.pos = { x: n.x + n.r + 1, z: n.z }; c.tick(1); for (const d of ok(c, { t: 'mine', id: n.id })) ok(c, { t: 'pickup', id: d.id }); }
+  while ((c.s.inv[item] || 0) < amount && g++ < 500) { const n = D.NODES.find(n => n.type === type && (!c.s.nodes[n.id] || c.s.nodes[n.id].hp > 0)); if (!n) { c.tick(5); continue; } c.s.pos = { x: n.x + n.r + 1, y: 0, z: n.z }; c.tick(1); for (const d of ok(c, { t: 'mine', id: n.id })) ok(c, { t: 'pickup', id: d.id }); }
 }
 
 test('Kupferkette von Hand: Abbau bis Platte und Klammern', () => {
@@ -48,11 +48,20 @@ test('Markt: kein Gewinn durch Kaufen und Zurückverkaufen', () => { for (const 
 test('Werkzeug: Haltbarkeit, Reparatur, Verbesserung', () => { const c = new Core(); c.s.tools.pick_iron.dur = 1; mineAll(c, 'coal', 2); assert.equal(c.s.tools.pick_iron.dur, 0); const v = c.tspeed('pick_iron'); ok(c, { t: 'repair', id: 'pick_iron' }); assert.equal(c.tspeed('pick_iron'), v * 2); c.s.level = 2; ok(c, { t: 'upTool', id: 'pick_iron' }); assert.equal(c.s.tools.pick_iron.dur, 200); });
 test('Aufstellen: Halle, Abstand, Verschieben', () => { const c = new Core(); c.s.level = 5; c.s.money = 9e4; ok(c, { t: 'buyMachine', id: 'saw' }); c.s.pos = { x: 0, z: 3 }; no(c, { t: 'place', type: 'saw', x: 0, z: 9, r: 0 }, /Halle/); no(c, { t: 'place', type: 'saw', x: -2, z: -5, r: 0 }, /nah/); const id = ok(c, { t: 'place', type: 'saw', x: 0, z: 2, r: 0 }); assert.ok(!c.s.crates.saw); ok(c, { t: 'relocate', id, x: 0, z: 3, r: 1 }); c.s.store = { steel_beam: 4, screws: 40, glass: 4 }; ok(c, { t: 'hall' }); ok(c, { t: 'buyMachine', id: 'shelf' }); c.s.pos = { x: 0, z: -9 }; ok(c, { t: 'place', type: 'shelf', x: 0, z: -11, r: 0 }); });
 test('Aufträge', () => { const c = new Core(); c.tick(0.1); assert.equal(c.s.orders.length, 5); const o = c.s.orders[0]; no(c, { t: 'deliver', id: o.id }); ok(c, { t: 'accept', id: o.id }); no(c, { t: 'deliver', id: o.id }, /fehlt/); c.s.inv[o.item] = o.q; const m = c.s.money; ok(c, { t: 'deliver', id: o.id }); assert.equal(c.s.money, m + o.pay); });
-test('Turm: Reihenfolge, Material, Transport, alle Teile bis zur Fertigstellung', () => {
-  const c = new Core(), T = D.TOWER; c.s.level = 20; c.s.pos = { x: T.x, z: T.z - 8 }; no(c, { t: 'build', id: '0:base:0' }, /fehlt/); c.s.cart.inv = { concrete: 40, stone: 400, formwork: 100 }; no(c, { t: 'build', id: '0:base:0' }, /fehlt/);
-  c.s.cart.x = T.x + 5; c.s.cart.z = T.z - 8; no(c, { t: 'build', id: '1:wall:0' }, /Fundament/); ok(c, { t: 'build', id: '0:base:0' }); assert.equal(c.s.cart.inv.concrete, 38); no(c, { t: 'build', id: '0:base:1' }, /Kran/); c.tick(5); assert.ok(c.s.tower['0:base:0']);
-  for (const k in D.ITEMS) c.s.cart.inv[k] = 1e5; no(c, { t: 'build', id: '1:column:0' });
-  for (const p of D.PIECES) if (!c.s.tower[p.id]) { ok(c, { t: 'build', id: p.id }); c.tick(5); } assert.equal(c.stage(), D.STAGES.length); assert.ok(c.events.some(e => e.last)); console.log('  Bauteile:', D.PIECES.length);
+const go = (c, p) => { const T = D.TOWER, n = D.STAGES[p.stage].kinds[p.kind].n, a = (p.i + 0.5) / n * Math.PI * 2, y = D.platY(p.stage), t = Math.sin(T.tilt * Math.PI / 180 * Object.keys(c.s.tower).length / D.PIECES.length) * y; c.s.pos = { x: T.x + t + Math.cos(a) * 5.4, y, z: T.z - Math.sin(a) * 5.4 }; };
+test('Turm von Hand: Reihenfolge, Gerüst, Winde, Arbeitsschritte, alle Teile bis zur Fertigstellung', () => {
+  const c = new Core(), T = D.TOWER, P = id => D.PIECES.find(p => p.id === id); c.s.level = 20; go(c, P('0:base:0')); no(c, { t: 'build', id: '0:base:0' }, /fehlt/); c.s.cart.inv = { concrete: 40, stone: 400, formwork: 100 }; no(c, { t: 'build', id: '0:base:0' }, /fehlt/);
+  c.s.cart.x = T.x + 5; c.s.cart.z = T.z - 8; no(c, { t: 'build', id: '1:wall:0' }, /Fundament/); no(c, { t: 'build', id: '0:base:4' }, /näher/); ok(c, { t: 'build', id: '0:base:0' }); assert.equal(c.s.cart.inv.concrete, 38);
+  c.tick(5); c.tick(5); assert.equal(c.s.install.p, 0, 'nichts baut sich von allein'); no(c, { t: 'build', id: '0:base:1' }, /angefangene/); const sec = holdFor(c, { t: 'hold', what: 'build', id: '0:base:0' }, () => c.s.tower['0:base:0']); console.log('  Fundamentsegment von Hand:', sec.toFixed(0), 's');
+  for (const k in D.ITEMS) c.s.site[k] = 1e5; no(c, { t: 'build', id: '1:column:0' }); let tot = 0;
+  for (const p of D.PIECES) if (!c.s.tower[p.id]) { go(c, p); if (p.stage > 1) { const y = c.s.pos.y; c.s.pos.y = 0; no(c, { t: 'build', id: p.id }, /Leiter/); c.s.pos.y = y; } ok(c, { t: 'build', id: p.id }); tot += holdFor(c, { t: 'hold', what: 'build', id: p.id }, () => c.s.tower[p.id]); } assert.equal(c.stage(), D.STAGES.length); assert.ok(c.events.some(e => e.last)); console.log('  Bauteile:', D.PIECES.length, 'reine Handarbeit:', (tot / 60).toFixed(0), 'min');
+});
+test('Seilwinde bringt Material nach oben, ohne etwas zu verlieren', () => { const c = new Core(), T = D.TOWER; for (const p of D.PIECES) if (p.stage < 2) c.s.tower[p.id] = 1; c.s.pos = { x: T.x + D.WINCH.x, y: 0, z: T.z + D.WINCH.z - 1 }; no(c, { t: 'hold', what: 'winch' }, /Wagen/); Object.assign(c.s.cart, { x: T.x - 5, z: T.z - 9, inv: { marble_block: 20, mortar: 9 } }); assert.equal(c.siteHave('mortar'), 0); holdFor(c, { t: 'hold', what: 'winch' }, () => !Object.keys(c.s.cart.inv).length && !Object.keys(c.s.basket).length); assert.deepEqual(c.s.site, { marble_block: 20, mortar: 9 }); });
+test('Alter Spielstand mit Kran lädt', () => { const o = JSON.parse(JSON.stringify(new Core().s)); delete o.site; delete o.basket; delete o.winch; delete o.pos.y; o.install = { id: '0:base:0', p: 0.4, sp: 1 }; const c = new Core(o); c.tick(1); assert.deepEqual(c.s.install, { id: '0:base:0', step: 0, p: 0 }); });
+test('Ratgeber: für jeden Gegenstand und jeden Baustand gibt es einen brauchbaren Hinweis', () => {
+  for (const k in D.ITEMS) { assert.ok(HOW[k].short && HOW[k].steps.length, k); for (const level of [1, 5, 20]) { const c = new Core(); c.s.level = level; const a = getAdvice(c.s, c, k, 3); assert.ok(a.t && a.d && (a.at || a.tab), k + level + JSON.stringify(a)); } }
+  const c = new Core(); for (let g = 0; g < 13; g++) { c.s.goal = g; assert.ok(advice(c.s, c).t); } c.s.goal = 13; c.s.level = 20; for (const p of D.PIECES) { const a = advice(c.s, c); assert.ok(a.t && (a.at || a.tab), p.id + JSON.stringify(a)); c.s.tower[p.id] = 1; } assert.match(advice(c.s, c).t, /steht/);
+  const d = new Core(); d.s.goal = 10; assert.match(advice(d.s, d).t, /Kupfererz/); d.s.inv = { copper_ore: 12, coal: 16 }; assert.match(advice(d.s, d).t, /Schmelzofen/); d.s.inv = { copper_bar: 1 }; assert.match(advice(d.s, d).t, /Presse/);
 });
 test('Entfernung wird geprüft', () => { const c = new Core(); c.s.pos = { x: 60, z: 60 }; no(c, { t: 'ignite', id: 'm1' }, /entfernt/); no(c, { t: 'mine', id: 'n0' }, /entfernt/); });
 test('Speichern und Laden ergibt denselben Stand', () => { const c = new Core(); mineAll(c, 'coal', 6); const d = new Core(JSON.parse(JSON.stringify(c.s))); c.tick(3); d.tick(3); assert.deepEqual(c.s, d.s); });
