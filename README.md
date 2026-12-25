@@ -1,0 +1,37 @@
+# Giesswerk
+
+3D-Industriespiel in der Ich-Perspektive: Kohle und Kupfererz abbauen, schmelzen, gießen, abkühlen, pressen, Bauteile fertigen und daraus den Schiefen Turm von Pisa errichten.
+
+## Starten
+
+Node.js 22 oder neuer installieren, dann im Projektordner:
+
+    npm install
+    npm run desktop      # eigenes Fenster (Electron) mit lokalem Spielserver
+    npm start            # im Browser unter http://localhost:4173
+    npm run dist         # Desktop-Version nach release/ bauen, Ziel für Steam
+
+## Tests
+
+    npm test             # Kern und Server
+    npm run test:e2e     # Kupferkette mit echten Tasten im Browser
+
+## Aufbau
+
+| Ordner | Aufgabe |
+|---|---|
+| `src/shared/data.js` | Alle Inhalte: Gegenstände, Werkzeuge, Maschinen, Rezepte, Turm, Aufträge |
+| `src/shared/core.js` | Spielregeln, Wärme- und Gießsimulation, Shops, XP. Einzige Stelle, die den Spielstand ändert |
+| `src/server/server.js` | Spielserver: nimmt Befehle an, prüft sie im Kern, speichert mit Sicherungskopie |
+| `src/client/` | 3D-Welt, Maschinenmodelle, Turm und Kran, Oberfläche, Ton, Steuerung |
+| `electron/` | Desktop-Hülle |
+
+Neue Werkzeuge, Rezepte oder Baumarktartikel werden nur in `data.js` eingetragen und erscheinen von selbst in Shop, Freischaltungen und Rezeptliste.
+
+## Kaufprüfung
+
+Der Client schickt nur Wünsche ("kaufe X"). Level, Geld, Platz und Menge prüft der Kern im Serverprozess. In der Desktop-Version läuft dieser Server auf dem Rechner des Spielers: Das verhindert Schummeln über die Oberfläche, nicht aber das Bearbeiten der Speicherdatei. Für Mehrspieler oder Bestenlisten muss derselbe Server auf einem eigenen Rechner im Netz laufen.
+
+## Noch offen
+
+Grundstückskauf, freie Gestaltung der Werkstatt, verkettete Produktionsanlagen, Inhalte ab Level 21, Steamworks (Erfolge, Cloud-Speicher).

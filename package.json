@@ -1,0 +1,50 @@
+{
+  "name": "giesswerk",
+  "productName": "Giesswerk",
+  "version": "0.1.0",
+  "description": "Industrial Crafting & Building in der Ich-Perspektive",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node src/server/server.js",
+    "desktop": "node build.mjs && electron .",
+    "test": "node --test tests/core.test.js tests/server.test.js",
+    "test:e2e": "node build.mjs && node tests/e2e.mjs",
+    "dist": "node build.mjs && electron-builder --win --linux"
+  },
+  "build": {
+    "appId": "de.giesswerk.game",
+    "files": [
+      "dist/**",
+      "src/shared/**",
+      "src/server/**",
+      "electron/**",
+      "package.json"
+    ],
+    "win": {
+      "target": "dir",
+      "signAndEditExecutable": false
+    },
+    "linux": {
+      "target": "dir"
+    },
+    "directories": {
+      "output": "release"
+    },
+    "npmRebuild": false
+  },
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "three": "^0.180.0",
+    "cannon-es": "^0.20.0"
+  },
+  "author": "Giesswerk"
+}
